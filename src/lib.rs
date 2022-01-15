@@ -150,7 +150,6 @@ mod test {
         let q1 = system.parse(txt1).unwrap();
         let q2 = system.parse(txt2).unwrap();
         assert!(q1 <= q2);
-        assert!(!(q1 >= q2));
     }
 
     #[test_case("1m", "1g")]
@@ -160,8 +159,8 @@ mod test {
         let system = UnitSystem::<f64>::default();
         let q1 = system.parse(txt1).unwrap();
         let q2 = system.parse(txt2).unwrap();
-        assert!(!(q1 <= q2));
-        assert!(!(q1 >= q2));
+        assert!(q1.partial_cmp(&q2).is_none());
+        assert!(q2.partial_cmp(&q1).is_none());
     }
 
     #[test]

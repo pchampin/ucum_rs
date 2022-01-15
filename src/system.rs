@@ -547,9 +547,9 @@ impl<T> UnitSystem<T> {
         }
     }
 
-    pub fn get_descriptions(
-        &self,
-        prefixed_unit: &str,
+    pub fn get_descriptions<'s>(
+        &'s self,
+        prefixed_unit: &'s str,
     ) -> Option<(Option<&PrefixDescription<T>>, &UnitDescription<T>)> {
         if prefixed_unit.is_empty() {
             return None;
@@ -569,8 +569,9 @@ impl<T> UnitSystem<T> {
             match candidate_prefixes.next_back() {
                 None => break,
                 Some((prefix, _pd)) => {
+                    #[allow(clippy::manual_strip)] // can't apply lint, because of lifetime issues
                     if label.starts_with(prefix) {
-                        // we can't use _pd directly, because of lifetime issues
+                        // we can't use prefix nor _pd directly, because of lifetime issues
                         let pd = &self.prefixes[&label[..prefix.len()]];
                         if let Some(ud) = self.units.get(&label[prefix.len()..]) {
                             if !ud.metric {
@@ -774,6 +775,7 @@ mod test {
         assert_eq!(q.dimension(), Dimension::less());
     }
 
+    #[allow(clippy::identity_op)]
     #[test]
     fn test_si_raw() {
         let system = UnitSystemFactory::<f64>::new().build();

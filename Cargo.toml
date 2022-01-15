@@ -13,4 +13,4 @@ keywords = ["ucum", "unit", "measure", "parser"]
 [dependencies]
 
 [dev-dependencies]
-test-case = "1.0.0"
+test-case = "2.1.1"

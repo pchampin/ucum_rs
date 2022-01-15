@@ -6,6 +6,7 @@ use std::fmt;
 
 pub trait Converter<T> {
     fn to_standard(&self, value: T) -> T;
+    #[allow(clippy::wrong_self_convention)]
     fn from_standard(&self, value: T) -> T;
 }
 

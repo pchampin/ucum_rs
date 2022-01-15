@@ -275,7 +275,7 @@ impl<'s, 't, T> Parser<'s, 't, T> {
             Exp,
             ExpInt,
             EndNotEmpty,
-        };
+        }
         use State::*;
         let start_pos = self.pos;
         let mut state = Start;
@@ -385,7 +385,7 @@ impl<'s, 't, T> Parser<'s, 't, T> {
                 | b'0'..=b'9' => {
                     break;
                 }
-                c if c < MIN_CHAR || MAX_CHAR < c => {
+                c if !(MIN_CHAR..=MAX_CHAR).contains(&c) => {
                     break;
                 }
                 _ => {
@@ -407,7 +407,7 @@ impl<'s, 't, T> Parser<'s, 't, T> {
                     return Ok(());
                 }
                 b'[' => return self.err("square brackets must not be nested"),
-                c if MIN_CHAR <= c && c <= MAX_CHAR => {
+                c if (MIN_CHAR..=MAX_CHAR).contains(&c) => {
                     self.pos += 1;
                 }
                 _ => return self.err("invalid character in square brackets"),
@@ -458,7 +458,7 @@ impl<'s, 't, T> Parser<'s, 't, T> {
                     return Ok(Some(&self.txt[start..end]));
                 }
                 b'{' => return self.err("curly braces must not be nested"),
-                c if MIN_CHAR <= c && c <= MAX_CHAR
+                c if (MIN_CHAR..=MAX_CHAR).contains(&c)
                     || self.options.ignore_ws && c.is_ascii_whitespace() =>
                 {
                     self.pos += 1;
@@ -566,7 +566,7 @@ mod test {
     #[test_case("m=", "m"; "equal")]
     #[test_case("m\"", "m"; "quote")]
     #[test_case("mé", "m"; "invalid")]
-    fn consume_unit_partial<'a>(txt: &'a str, exp: &str) {
+    fn consume_unit_partial(txt: &str, exp: &str) {
         let txt = txt.as_bytes();
         let exp = exp.as_bytes();
         let units = UnitSystem::<f64>::default();
@@ -616,7 +616,7 @@ mod test {
     #[test_case("{a}")]
     #[test_case("{vol}")]
     #[test_case("{a+- \"=][)(}"; "special characters")]
-    fn consume_annotation_ok<'a>(txt: &'a str) {
+    fn consume_annotation_ok(txt: &str) {
         let txt = txt.as_bytes();
         let exp = &txt[1..txt.len() - 1];
         let units = UnitSystem::<f64>::default();
@@ -629,7 +629,7 @@ mod test {
     #[test_case("."; "period")]
     #[test_case("/"; "solidus")]
     #[test_case("a"; "letter")]
-    fn consume_annotation_empty<'a>(txt: &'a str) {
+    fn consume_annotation_empty(txt: &str) {
         let txt = txt.as_bytes();
         let units = UnitSystem::<f64>::default();
         let mut p = units.parser(txt);
@@ -679,7 +679,7 @@ mod test {
     #[test_case("m-"; "wrong exponent")]
     #[test_case("m{{}}"; "wrong annotation")]
     #[test_case("m[[]]"; "wrong square brackets")]
-    fn ast_err<'a>(txt: &'a str) {
+    fn ast_err(txt: &str) {
         let txt = txt.as_bytes();
         let units = UnitSystem::<f64>::default();
         let mut p = units.parser(txt).exhaustive(false);
