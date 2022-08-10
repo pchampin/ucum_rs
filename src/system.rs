@@ -5,8 +5,12 @@ use super::special::*;
 use super::*;
 use std::collections::{BTreeMap, HashMap};
 
-const PI: &str = "3.14159265358979323846264338327950288";
 const AVOGADRO: &str = "602213670000000000000000";
+const BOLTZMANN: &str = "0.00000000000000000001380658";
+const NEWTON: &str = ".0000000000000667259";
+const FREE_FALL: &str = "9.80665";
+const PI: &str = "3.14159265358979323846264338327950288";
+const PLANK: &str = "0.00000000000000000000000000000066260755";
 
 pub struct UnitSystem<T> {
     units: HashMap<&'static str, UnitDescription<T>>,
@@ -68,6 +72,7 @@ where
         self.fill_in_dimensionless();
         self.fill_in_si();
         self.fill_in_iso1000_et_al();
+        self.fill_in_natural_units();
         self.system
     }
 
@@ -344,6 +349,113 @@ where
         );
     }
 
+    /// Natural units: http://unitsofmeasure.org/ucum.html#para-32
+    fn fill_in_natural_units(&mut self) {
+        self.insert_c("velocity of light", "c", "[c]", "[C]", "299792458", M / S);
+        let newton_dim = G * M / (S * S);
+        let joule_dim = newton_dim * M;
+        self.insert_c("Plank constant", "h", "[h]", "[H]", PLANK, joule_dim * S);
+        self.insert_c(
+            "Boltzmann constant",
+            "k",
+            "[k]",
+            "[K]",
+            BOLTZMANN,
+            joule_dim / K,
+        );
+        let volt_dim = joule_dim / C;
+        let farad_dim = C / volt_dim;
+        self.insert_c(
+            "permittivity of vacuum",
+            "ε₀",
+            "[eps_0]",
+            "[EPS_0]",
+            "0.000000000000008854187817",
+            farad_dim / M,
+        );
+        let ampere_dim = C / S;
+        self.insert_c(
+            "permeability of vacuum",
+            "μ₀",
+            "[mu_0]",
+            "[MU_0]",
+            "0.001256637061435917295385057353", /* 4.[pi].10*-7 scaled to the dim of N/A2 */
+            newton_dim / (ampere_dim * ampere_dim),
+        );
+        self.insert_c(
+            "elementary charge",
+            "e",
+            "[e]",
+            "[E]",
+            "0.000000000000000000160217733",
+            C,
+        );
+        self.insert_c(
+            "electron mass",
+            "mₑ",
+            "[m_e]",
+            "[M_E]",
+            "0.00000000000000000000000000091093897",
+            G,
+        );
+        self.insert_c(
+            "electron mass",
+            "mₚ",
+            "[m_p]",
+            "[M_P]",
+            "0.0000000000000000000000016726231",
+            G,
+        );
+        self.insert_c(
+            "Newtonian constant of gravitation",
+            "G",
+            "[G]",
+            "[GC]",
+            NEWTON,
+            M * M * M / (G * S * S),
+        );
+        self.insert_c(
+            "standard acceleration of free fall",
+            "gₙ",
+            "[g]",
+            "[G]",
+            FREE_FALL,
+            M / (S * S),
+        );
+        let pascal_dim = newton_dim / (M * M);
+        self.insert_r(
+            "standard atomsphere",
+            "atm",
+            "atm",
+            "ATM",
+            "101325000".parse().unwrap(),
+            pascal_dim,
+            false,
+            None,
+        );
+        self.insert_c(
+            "light-year",
+            "l.y.",
+            "[ly]",
+            "[LY]",
+            "9460730472580800", /* [c].a_j */
+            M,
+        );
+        let accel_dim = M / (S * S);
+        self.insert_c("gram-force", "gf", "gf", "GF", FREE_FALL, G * accel_dim);
+        self.insert_c(
+            "pound force",
+            "lbf",
+            "[lbf_av]",
+            "[LBF_AV]",
+            "4448.2216152605",
+            G * accel_dim,
+        );
+        // TODO finish this table
+    }
+
+    // TODO insert new tables here
+
     // chose the appropriate key (case sensitive or case insensitive)
     fn get_key<'a>(&self, cs: &'a str, ci: &'a str) -> &'a str {
         if self.system.case_sensitive {
@@ -448,6 +560,29 @@ where
     ) {
         let milli = self.milli.clone();
         self.insert_r(name, print, cs, ci, milli, dimension, true, None)
+    }
+
+    #[inline]
+    // insert unit with a custom magnitude
+    fn insert_c(
+        &mut self,
+        name: &'static str,
+        print: &'static str,
+        cs: &'static str,
+        ci: &'static str,
+        magnitude: &str,
+        dimension: Dimension,
+    ) {
+        self.insert_r(
+            name,
+            print,
+            cs,
+            ci,
+            magnitude.parse().unwrap(),
+            dimension,
+            true,
+            None,
+        )
     }
 
     #[inline]
@@ -927,11 +1062,28 @@ mod test {
     #[test_case("t", "1e3 kg")]
     #[test_case("bar", "1e5 Pa")]
     #[test_case("u", "1.6605402e-24 g")]
-    //#[test_case("eV", "1 [e].V")]  // TODO: use this once [e] is defined
+    #[test_case("eV", "1 [e].V")] // TODO: use this once [e] is defined
     #[test_case("eV", "1.60217733e-19 C.V")]
     #[test_case("AU", "149597.870691 Mm")]
     #[test_case("pc", "3.085678e16 m")]
-
+    // Table 6: Natural units
+    // https://ucum.org/ucum.html#const
+    #[test_case("[c]", "299792458 m/s")]
+    #[test_case("[h]", "6.6260755 10*-34.J.s")]
+    #[test_case("[k]", "1.380658 10*-23.J/K")]
+    #[test_case("[eps_0]", "8.854187817 10*-12.F/m")]
+    #[test_case("[mu_0]", "4.[pi].10*-7.N/A2")]
+    #[test_case("[e]", "1.60217733 10*-19.C")]
+    #[test_case("[m_e]", "9.1093897 10*-28.g")]
+    #[test_case("[m_p]", "1.6726231 10*-24.g")]
+    #[test_case("[G]", "6.67259 10*-11.m3.kg-1.s-2")]
+    #[test_case("[g]", "9.80665 m/s2")]
+    #[test_case("atm", "101325 Pa")]
+    #[test_case("[ly]", "1 [c].a_j")]
+    #[test_case("gf", "1 g.[g]")]
+    #[test_case("[lbf_av]", "453.59237 gf")]
+    // #[test_case("[lbf_av]", "1 [lb_av].[g]")] // TODO uncomment when lb_av is defined
+    // TODO insert new tests here
     fn correct_tables(txt1: &str, txt2: &str) {
         let system = UnitSystemFactory::<f64>::new().build();
         let unit = system.parse(txt1).unwrap();

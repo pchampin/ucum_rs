@@ -31,7 +31,7 @@
 //! + [x] [Table 3: dimensionless units](http://unitsofmeasure.org/ucum.html#prefixes)
 //! + [x] [Table 4: SI units](http://unitsofmeasure.org/ucum.html#prefixes)
 //! + [x] [Table 5: Other units from ISO 1000, ISO 2955, and some from ANSI X3.50](http://unitsofmeasure.org/ucum.html#iso1000)
-//! + [ ] [Table 6: Natural units](http://unitsofmeasure.org/ucum.html#const)
+//! + [x] [Table 6: Natural units](http://unitsofmeasure.org/ucum.html#const)
 //! + [ ] [Table 7: CGS units](http://unitsofmeasure.org/ucum.html#cgs)
 //! + [ ] [Table 8: International customary units](http://unitsofmeasure.org/ucum.html#intcust)
 //! + [ ] [Table 9: Older U.S. “survey” lengths (also called "statute" lengths)](http://unitsofmeasure.org/ucum.html#us-lengths)
