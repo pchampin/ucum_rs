@@ -29,15 +29,14 @@ pub struct UnitSystemFactory<T> {
 
 impl<T> Default for UnitSystemFactory<T>
 where
-    T: From<i32> + FromStr + 'static,
-    <T as FromStr>::Err: std::fmt::Debug,
+    T: From<i32> + Div<Output = T> + 'static,
 {
     fn default() -> Self {
         UnitSystemFactory {
             system: UnitSystem::new(),
             one: 1.into(),
             kilo: 1000.into(),
-            milli: "0.001".parse().unwrap(),
+            milli: T::from(1) / 1000.into(),
         }
     }
 }
@@ -80,26 +79,26 @@ where
 
     /// standard prefixes: http://unitsofmeasure.org/ucum.html#para-30
     fn fill_in_std_prefixes(&mut self) {
-        self.insert_p("yotta", "Y", "Y", "YA", "1000000000000000000000000");
-        self.insert_p("zetta", "Z", "Z", "ZA", "1000000000000000000000");
-        self.insert_p("exa", "E", "E", "EX", "1000000000000000000");
-        self.insert_p("peta", "P", "P", "PT", "1000000000000000");
-        self.insert_p("tera", "T", "T", "TR", "1000000000000");
-        self.insert_p("giga", "G", "G", "GA", "1000000000");
-        self.insert_p("mega", "M", "M", "MA", "1000000");
-        self.insert_p("kilo", "k", "k", "K", "1000");
-        self.insert_p("hecto", "h", "h", "H", "100");
-        self.insert_p("deka", "da", "da", "DA", "10");
-        self.insert_p("deci", "d", "d", "D", "0.1");
-        self.insert_p("centi", "c", "c", "C", "0.01");
-        self.insert_p("milli", "m", "m", "M", "0.001");
-        self.insert_p("micro", "μ", "u", "U", "0.000001");
-        self.insert_p("nano", "n", "n", "N", "0.000000001");
-        self.insert_p("pico", "p", "p", "P", "0.000000000001");
-        self.insert_p("femtp", "f", "f", "F", "0.000000000000001");
-        self.insert_p("attp", "a", "a", "A", "0.000000000000000001");
-        self.insert_p("zecto", "z", "z", "ZO", "0.000000000000000000001");
-        self.insert_p("yocto", "y", "y", "YO", "0.000000000000000000000001");
+        self.insert_p("yotta", "Y", "Y", "YA", conv("1000000000000000000000000"));
+        self.insert_p("zetta", "Z", "Z", "ZA", conv("1000000000000000000000"));
+        self.insert_p("exa", "E", "E", "EX", conv("1000000000000000000"));
+        self.insert_p("peta", "P", "P", "PT", conv("1000000000000000"));
+        self.insert_p("tera", "T", "T", "TR", conv("1000000000000"));
+        self.insert_p("giga", "G", "G", "GA", 1_000_000_000.into());
+        self.insert_p("mega", "M", "M", "MA", 1_000_000.into());
+        self.insert_p("kilo", "k", "k", "K", 1000.into());
+        self.insert_p("hecto", "h", "h", "H", 100.into());
+        self.insert_p("deka", "da", "da", "DA", 10.into());
+        self.insert_p("deci", "d", "d", "D", self.inv(10));
+        self.insert_p("centi", "c", "c", "C", self.inv(100));
+        self.insert_p("milli", "m", "m", "M", self.inv(1000));
+        self.insert_p("micro", "μ", "u", "U", self.inv(1_000_000));
+        self.insert_p("nano", "n", "n", "N", self.inv(1_000_000_000));
+        self.insert_p("pico", "p", "p", "P", conv("0.000000000001"));
+        self.insert_p("femtp", "f", "f", "F", conv("0.000000000000001"));
+        self.insert_p("attp", "a", "a", "A", conv("0.000000000000000001"));
+        self.insert_p("zecto", "z", "z", "ZO", conv("0.000000000000000000001"));
+        self.insert_p("yocto", "y", "y", "YO", conv("0.000000000000000000000001"));
     }
 
     /// base units: http://unitsofmeasure.org/ucum.html#para-28
@@ -115,48 +114,36 @@ where
 
     /// dimensionless units: http://unitsofmeasure.org/ucum.html#para-29
     fn fill_in_dimensionless(&mut self) {
-        let ten: T = 10.into();
         let power_of_ten = "the number ten for arbitrary powers";
-        self.insert_l(power_of_ten, "10*", "10*", "10*", ten.clone(), false);
-        self.insert_l(power_of_ten, "10ⁿ", "10^", "10^", ten.clone(), false);
-        self.insert_l(
-            "the number pi",
-            "π",
-            "[pi]",
-            "[PI]",
-            PI.parse().unwrap(),
-            false,
-        );
-        let percent = self.one.clone() / (ten.clone() * ten);
-        self.insert_l("percent", "%", "%", "%", percent, false);
-        let ppth = self.milli.clone();
+        self.insert_l(power_of_ten, "10*", "10*", "10*", 10.into(), false);
+        self.insert_l(power_of_ten, "10ⁿ", "10^", "10^", 10.into(), false);
+        self.insert_l("the number pi", "π", "[pi]", "[PI]", conv(PI), false);
+        self.insert_l("percent", "%", "%", "%", self.inv(100), false);
         self.insert_l(
             "parts per thousand",
             "ppth",
             "[ppth]",
             "[PPTH]",
-            ppth.clone(),
+            self.inv(1000),
             false,
         );
-        let ppm = ppth.clone() * ppth.clone();
         self.insert_l(
             "parts per million",
             "ppm",
             "[ppm]",
             "[PPM]",
-            ppm.clone(),
+            self.inv(1_000_000),
             false,
         );
-        let ppb = ppth.clone() * ppm;
         self.insert_l(
             "parts per billion",
             "ppb",
             "[ppb]",
             "[PPB]",
-            ppb.clone(),
+            self.inv(1_000_000_000),
             false,
         );
-        let pptr = ppth * ppb;
+        let pptr = self.inv(1_000_000_000) / 1000.into();
         self.insert_l(
             "parts per trillion",
             "pptr",
@@ -169,7 +156,7 @@ where
 
     /// SI units: http://unitsofmeasure.org/ucum.html#para-30
     fn fill_in_si(&mut self) {
-        self.insert_l("mole", "mol", "mol", "MOL", AVOGADRO.parse().unwrap(), true);
+        self.insert_l("mole", "mol", "mol", "MOL", conv(AVOGADRO), true);
         self.insert_b("steradian", "sr", "sr", "SR", RAD * RAD);
         self.insert_b("hertz", "Hz", "Hz", "HZ", S.inverted());
         let newton_dim = G * M / (S * S);
@@ -201,7 +188,7 @@ where
 
     /// Other units from ISO1000 et al.: http://unitsofmeasure.org/ucum.html#para-31
     fn fill_in_iso1000_et_al(&mut self) {
-        let pi: T = PI.parse().unwrap();
+        let pi: T = conv(PI);
         let gon = pi.clone() / 200.into();
         self.insert_r("gone, grade", "ᵍ", "gon", "GON", gon, RAD, false, None);
         let deg = pi.clone() / 180.into();
@@ -215,7 +202,7 @@ where
         if self.system.case_sensitive {
             self.insert_m("liter", "L", "L", "L", M * M * M);
         }
-        self.insert_r("are", "a", "ar", "AR", 100.into(), M * M, true, None);
+        self.insert_c("are", "a", "ar", "AR", 100.into(), M * M);
 
         self.insert_r("minute", "min", "min", "MIN", 60.into(), S, false, None);
         self.insert_r("hour", "h", "h", "HR", 3600.into(), S, false, None);
@@ -226,7 +213,7 @@ where
             "aₜ",
             "a_t",
             "ANN_T",
-            "31556925.216".parse().unwrap(),
+            conv("31556925.216"),
             S,
             false,
             None,
@@ -268,7 +255,7 @@ where
             "moₛ",
             "mo_s",
             "MO_S",
-            "2551442.976".parse().unwrap(),
+            conv("2551442.976"),
             S,
             false,
             None,
@@ -296,71 +283,70 @@ where
         );
         self.insert_r("month", "mo", "mo", "MO", mo_j, S, false, None);
 
-        self.insert_r("tonne", "t", "t", "TNE", 1_000_000.into(), G, true, None);
-        self.insert_r(
+        self.insert_c("tonne", "t", "t", "TNE", 1_000_000.into(), G);
+        self.insert_c(
             "bar",
             "bar",
             "bar",
             "BAR",
             100_000_000.into(),
             G / (M * S * S),
-            true,
-            None,
         );
-        self.insert_r(
+        self.insert_c(
             "unified atomic mass unit",
             "u",
             "u",
             "AMU",
-            "0.0000000000000000000000016605402".parse().unwrap(),
+            conv("0.0000000000000000000000016605402"),
             G,
-            true,
-            None,
         );
-        self.insert_r(
+        self.insert_c(
             "electronvolt",
             "eV",
             "eV",
             "EV",
-            "0.000000000000000160217733".parse().unwrap(),
+            conv("0.000000000000000160217733"),
             G * M * M / (S * S),
-            true,
-            None,
         );
         self.insert_r(
             "astronomic unit",
             "AU",
             "AU",
             "ASU",
-            "149597870691".parse().unwrap(),
+            conv("149597870691"),
             M,
             false,
             None,
         );
-        self.insert_r(
-            "parsec",
-            "pc",
-            "pc",
-            "PRS",
-            "30856780000000000".parse().unwrap(),
-            M,
-            true,
-            None,
-        );
+        self.insert_c("parsec", "pc", "pc", "PRS", conv("30856780000000000"), M);
     }
 
     /// Natural units: http://unitsofmeasure.org/ucum.html#para-32
     fn fill_in_natural_units(&mut self) {
-        self.insert_c("velocity of light", "c", "[c]", "[C]", "299792458", M / S);
+        self.insert_c(
+            "velocity of light",
+            "c",
+            "[c]",
+            "[C]",
+            conv("299792458"),
+            M / S,
+        );
         let newton_dim = G * M / (S * S);
         let joule_dim = newton_dim * M;
-        self.insert_c("Plank constant", "h", "[h]", "[H]", PLANK, joule_dim * S);
+        self.insert_c(
+            "Plank constant",
+            "h",
+            "[h]",
+            "[H]",
+            conv(PLANK),
+            joule_dim * S,
+        );
         self.insert_c(
             "Boltzmann constant",
             "k",
             "[k]",
             "[K]",
-            BOLTZMANN,
+            conv(BOLTZMANN),
             joule_dim / K,
         );
         let volt_dim = joule_dim / C;
@@ -370,16 +356,17 @@ where
             "ε₀",
             "[eps_0]",
             "[EPS_0]",
-            "0.000000000000008854187817",
+            conv("0.000000000000008854187817"),
             farad_dim / M,
         );
         let ampere_dim = C / S;
+        let mu_0: T = conv::<T>(PI) / 2500.into(); // 4.[pi].10*-7, scaled to the dim of N/A2
         self.insert_c(
             "permeability of vacuum",
             "μ₀",
             "[mu_0]",
             "[MU_0]",
-            "0.001256637061435917295385057353", /* 4.[pi].10*-7 scaled to the dim of N/A2 */
+            mu_0,
             newton_dim / (ampere_dim * ampere_dim),
         );
         self.insert_c(
@@ -387,7 +374,7 @@ where
             "e",
             "[e]",
             "[E]",
-            "0.000000000000000000160217733",
+            conv("0.000000000000000000160217733"),
             C,
         );
         self.insert_c(
@@ -395,7 +382,7 @@ where
             "mₑ",
             "[m_e]",
             "[M_E]",
-            "0.00000000000000000000000000091093897",
+            conv("0.00000000000000000000000000091093897"),
             G,
         );
         self.insert_c(
@@ -403,7 +390,7 @@ where
             "mₚ",
             "[m_p]",
             "[M_P]",
-            "0.0000000000000000000000016726231",
+            conv("0.0000000000000000000000016726231"),
             G,
         );
         self.insert_c(
@@ -411,19 +398,17 @@ where
             "G",
             "[G]",
             "[GC]",
-            NEWTON,
+            conv(NEWTON),
             M * M * M / (G * S * S),
         );
         let free_fall: T = "9.80665".parse().unwrap();
-        self.insert_r(
+        self.insert_c(
             "standard acceleration of free fall",
             "gₙ",
             "[g]",
             "[G]",
             free_fall.clone(),
             M / (S * S),
-            true,
-            None,
         );
         let pascal_dim = newton_dim / (M * M);
         self.insert_r(
@@ -441,26 +426,17 @@ where
             "l.y.",
             "[ly]",
             "[LY]",
-            "9460730472580800", /* [c].a_j */
+            conv("9460730472580800"), /* [c].a_j */
             M,
         );
         let accel_dim = M / (S * S);
-        self.insert_r(
-            "gram-force",
-            "gf",
-            "gf",
-            "GF",
-            free_fall,
-            G * accel_dim,
-            true,
-            None,
-        );
+        self.insert_c("gram-force", "gf", "gf", "GF", free_fall, G * accel_dim);
         self.insert_c(
             "pound force",
             "lbf",
             "[lbf_av]",
             "[LBF_AV]",
-            "4448.2216152605",
+            conv("4448.2216152605"),
             G * accel_dim,
         );
     }
@@ -469,66 +445,28 @@ where
     fn fill_in_cgs(&mut self) {
         let c = T::from(1) / 100.into();
         let c2 = c.clone() * c.clone();
-        self.insert_r(
-            "Kayser",
-            "K",
-            "Ky",
-            "KY",
-            100.into(),
-            M.inverted(),
-            true,
-            None,
+        self.insert_c("Kayser", "K", "Ky", "KY", 100.into(), M.inverted());
+        self.insert_c("Gal", "Gal", "Gal", "GL", c.clone(), M / (S * S));
+        self.insert_c("dyne", "dyn", "dyn", "DYN", c.clone(), G * M / (S * S));
+        self.insert_c("erg", "erg", "erg", "ERG", c2.clone(), G * M * M / (S * S));
+        self.insert_c("Poise", "P", "P", "P", 100.into(), G / (S * M));
+        self.insert_c("Biot", "Bi", "Bi", "BI", 10.into(), C / S);
+        self.insert_c("Stokes", "St", "St", "ST", c2.clone(), M * M / S);
+        self.insert_c(
+            "Maxwell",
+            "Mx",
+            "Mx",
+            "MX",
+            conv("0.00001"),
+            G * M * M / (S * C),
         );
-        self.insert_r(
-            "Gal",
-            "Gal",
-            "Gal",
-            "GL",
-            c.clone(),
-            M / (S * S),
-            true,
-            None,
-        );
-        self.insert_r(
-            "dyne",
-            "dyn",
-            "dyn",
-            "DYN",
-            c.clone(),
-            G * M / (S * S),
-            true,
-            None,
-        );
-        self.insert_r(
-            "erg",
-            "erg",
-            "erg",
-            "ERG",
-            c2.clone(),
-            G * M * M / (S * S),
-            true,
-            None,
-        );
-        self.insert_r("Poise", "P", "P", "P", 100.into(), G / (S * M), true, None);
-        self.insert_r("Biot", "Bi", "Bi", "BI", 10.into(), C / S, true, None);
-        self.insert_r(
-            "Stokes",
-            "St",
-            "St",
-            "ST",
-            c2.clone(),
-            M * M / S,
-            true,
-            None,
-        );
-        self.insert_c("Maxwell", "Mx", "Mx", "MX", "0.00001", G * M * M / (S * C));
-        self.insert_c("Gauss", "Gs", "Gs", "GS", "0.1", G / (S * C));
+        self.insert_c("Gauss", "Gs", "Gs", "GS", conv("0.1"), G / (S * C));
         self.insert_c(
             "Oersted",
             "Oe",
             "Oe",
             "OE",
-            "79.57747154594766788444188169",
+            conv("79.57747154594766788444188169"),
             C / (S * M),
         );
         self.insert_c(
@@ -536,58 +474,36 @@ where
             "Gb",
             "Gb",
             "GB",
-            "0.7957747154594766788444188169",
+            conv("0.7957747154594766788444188169"),
             C / S,
         );
-        self.insert_r(
-            "stilb",
-            "Sb",
-            "Sb",
-            "SB",
-            10000.into(),
-            CD / (M * M),
-            true,
-            None,
-        );
+        self.insert_c("stilb", "Sb", "Sb", "SB", 10000.into(), CD / (M * M));
         self.insert_c(
             "Lambdert",
             "L",
             "Lmb",
             "LMB",
-            "3183.098861837906715377675267",
+            conv("3183.098861837906715377675267"),
             CD / (M * M),
         );
-        self.insert_r(
-            "phot",
-            "ph",
-            "ph",
-            "PHT",
-            c2,
-            CD / (RAD * RAD * M * M),
-            true,
-            None,
-        );
-        self.insert_c("Curie", "Ci", "Ci", "CI", "37000000000", S.inverted());
-        self.insert_c("Roentgen", "R", "R", "ROE", "0.000000258", C / G);
-        self.insert_r(
+        self.insert_c("phot", "ph", "ph", "PHT", c2, CD / (RAD * RAD * M * M));
+        self.insert_c("Curie", "Ci", "Ci", "CI", conv("37000000000"), S.inverted());
+        self.insert_c("Roentgen", "R", "R", "ROE", conv("0.000000258"), C / G);
+        self.insert_c(
             "radiation absorbed dose",
             "RAD",
             "RAD",
             "[RAD]",
             c.clone(),
             M * M / (S * S),
-            true,
-            None,
         );
-        self.insert_r(
+        self.insert_c(
             "radiation equivalent man",
             "REM",
             "REM",
             "[REM]",
             c,
             M * M / (S * S),
-            true,
-            None,
         );
     }
 
@@ -610,14 +526,10 @@ where
         print: &'static str,
         cs: &'static str,
         ci: &'static str,
-        value: &'static str,
-    ) where
-        T: FromStr,
-        <T as FromStr>::Err: std::fmt::Debug,
-    {
+        value: T,
+    ) {
         let key = self.get_key(cs, ci);
         debug_assert!(!self.system.prefixes.contains_key(key));
-        let value = value.parse().unwrap();
         let pd = PrefixDescription {
             name,
             print,
@@ -707,19 +619,10 @@ where
         print: &'static str,
         cs: &'static str,
         ci: &'static str,
-        magnitude: &str,
+        magnitude: T,
         dimension: Dimension,
     ) {
-        self.insert_r(
-            name,
-            print,
-            cs,
-            ci,
-            magnitude.parse().unwrap(),
-            dimension,
-            true,
-            None,
-        )
+        self.insert_r(name, print, cs, ci, magnitude, dimension, true, None)
     }
 
     #[inline]
@@ -758,6 +661,11 @@ where
     ) {
         let one = self.one.clone();
         self.insert_r(name, print, cs, ci, one, dimension, true, Some(converter))
+    }
+
+    #[inline]
+    fn inv(&self, i: i32) -> T {
+        self.one.clone() / i.into()
     }
 }
 
@@ -977,6 +885,18 @@ impl<T> PrefixDescription<T> {
         &self.value
     }
 }
+
+#[inline]
+/// Utility function to simplify conversions from &str
+fn conv<T>(txt: &str) -> T
+where
+    T: FromStr,
+    T::Err: std::fmt::Debug,
+{
+    txt.parse().unwrap()
+}
+
+//
 
 #[cfg(test)]
 mod test {
