@@ -265,7 +265,9 @@ where
     T: fmt::Display,
 {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}{}", self.magnitude, self.dimension)?;
+        self.magnitude.fmt(f)?;
+        write!(f, " ")?;
+        self.dimension.fmt(f)?;
         Ok(())
     }
 }

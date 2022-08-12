@@ -239,18 +239,22 @@ impl fmt::Display for Dimension {
                     if a[i] == 1 {
                         continue;
                     }
-                    let abs = if a[i] < 0 {
-                        write!(f, "⁻")?;
-                        -a[i]
+                    if f.alternate() {
+                        write!(f, "{}", a[i])?;
                     } else {
-                        a[i]
-                    };
-                    match abs {
-                        1 => write!(f, "¹")?,
-                        2 => write!(f, "²")?,
-                        3 => write!(f, "³")?,
-                        4 => write!(f, "⁴")?,
-                        _ => write!(f, "{}", abs)?,
+                        let abs = if a[i] < 0 {
+                            write!(f, "⁻")?;
+                            -a[i]
+                        } else {
+                            a[i]
+                        };
+                        match abs {
+                            1 => write!(f, "¹")?,
+                            2 => write!(f, "²")?,
+                            3 => write!(f, "³")?,
+                            4 => write!(f, "⁴")?,
+                            _ => write!(f, "{}", abs)?,
+                        }
                     }
                 }
                 Ok(())
@@ -285,6 +289,7 @@ pub mod base {
 mod test {
     use super::*;
     use base::*;
+    use test_case::test_case;
 
     #[test]
     fn test_dimless() {
@@ -496,5 +501,22 @@ mod test {
         assert_eq!(d[BaseDimension::ElectricCharge], 0);
         assert_eq!(d[BaseDimension::LuminousIntensity], 0);
         assert_eq!(&format!("{}", &d), "m⁻².s");
+    }
+
+    #[test_case([1, 0, 0, 0, 0, 0, 0])]
+    #[test_case([0, 1, 0, 0, 0, 0, 0])]
+    #[test_case([0, 0, 1, 0, 0, 0, 0])]
+    #[test_case([0, 0, 0, 1, 0, 0, 0])]
+    #[test_case([0, 0, 0, 0, 1, 0, 0])]
+    #[test_case([0, 0, 0, 0, 0, 1, 0])]
+    #[test_case([0, 0, 0, 0, 0, 0, 1])]
+    #[test_case([2, 0, 0, 0, 0, 0, 0])]
+    #[test_case([1, -1, 2, -2, 3, -3, 4])]
+    fn fmt_ucum(a: [i8; 7]) {
+        let system = UnitSystem::<f64>::default();
+        let d = Dimension::Standard(a);
+        let txt = format!("{:#}", &d);
+        let q = system.parse(&txt).unwrap();
+        assert_eq!(d, q.dimension());
     }
 }
