@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, HashMap};
 const AVOGADRO: &str = "602213670000000000000000";
 const BOLTZMANN: &str = "0.00000000000000000001380658";
 const NEWTON: &str = ".0000000000000667259";
-const FREE_FALL: &str = "9.80665";
 const PI: &str = "3.14159265358979323846264338327950288";
 const PLANK: &str = "0.00000000000000000000000000000066260755";
 
@@ -73,6 +72,7 @@ where
         self.fill_in_si();
         self.fill_in_iso1000_et_al();
         self.fill_in_natural_units();
+        self.fill_in_cgs();
         self.system
     }
 
@@ -414,13 +414,16 @@ where
             NEWTON,
             M * M * M / (G * S * S),
         );
-        self.insert_c(
+        let free_fall: T = "9.80665".parse().unwrap();
+        self.insert_r(
             "standard acceleration of free fall",
             "gₙ",
             "[g]",
             "[G]",
-            FREE_FALL,
+            free_fall.clone(),
             M / (S * S),
+            true,
+            None,
         );
         let pascal_dim = newton_dim / (M * M);
         self.insert_r(
@@ -442,7 +445,16 @@ where
             M,
         );
         let accel_dim = M / (S * S);
-        self.insert_c("gram-force", "gf", "gf", "GF", FREE_FALL, G * accel_dim);
+        self.insert_r(
+            "gram-force",
+            "gf",
+            "gf",
+            "GF",
+            free_fall,
+            G * accel_dim,
+            true,
+            None,
+        );
         self.insert_c(
             "pound force",
             "lbf",
@@ -451,7 +463,132 @@ where
             "4448.2216152605",
             G * accel_dim,
         );
-        // TODO finish this table
+    }
+
+    /// Natural units: http://unitsofmeasure.org/ucum.html#para-33
+    fn fill_in_cgs(&mut self) {
+        let c = T::from(1) / 100.into();
+        let c2 = c.clone() * c.clone();
+        self.insert_r(
+            "Kayser",
+            "K",
+            "Ky",
+            "KY",
+            100.into(),
+            M.inverted(),
+            true,
+            None,
+        );
+        self.insert_r(
+            "Gal",
+            "Gal",
+            "Gal",
+            "GL",
+            c.clone(),
+            M / (S * S),
+            true,
+            None,
+        );
+        self.insert_r(
+            "dyne",
+            "dyn",
+            "dyn",
+            "DYN",
+            c.clone(),
+            G * M / (S * S),
+            true,
+            None,
+        );
+        self.insert_r(
+            "erg",
+            "erg",
+            "erg",
+            "ERG",
+            c2.clone(),
+            G * M * M / (S * S),
+            true,
+            None,
+        );
+        self.insert_r("Poise", "P", "P", "P", 100.into(), G / (S * M), true, None);
+        self.insert_r("Biot", "Bi", "Bi", "BI", 10.into(), C / S, true, None);
+        self.insert_r(
+            "Stokes",
+            "St",
+            "St",
+            "ST",
+            c2.clone(),
+            M * M / S,
+            true,
+            None,
+        );
+        self.insert_c("Maxwell", "Mx", "Mx", "MX", "0.00001", G * M * M / (S * C));
+        self.insert_c("Gauss", "Gs", "Gs", "GS", "0.1", G / (S * C));
+        self.insert_c(
+            "Oersted",
+            "Oe",
+            "Oe",
+            "OE",
+            "79.57747154594766788444188169",
+            C / (S * M),
+        );
+        self.insert_c(
+            "Gilbert",
+            "Gb",
+            "Gb",
+            "GB",
+            "0.7957747154594766788444188169",
+            C / S,
+        );
+        self.insert_r(
+            "stilb",
+            "Sb",
+            "Sb",
+            "SB",
+            10000.into(),
+            CD / (M * M),
+            true,
+            None,
+        );
+        self.insert_c(
+            "Lambdert",
+            "L",
+            "Lmb",
+            "LMB",
+            "3183.098861837906715377675267",
+            CD / (M * M),
+        );
+        self.insert_r(
+            "phot",
+            "ph",
+            "ph",
+            "PHT",
+            c2,
+            CD / (RAD * RAD * M * M),
+            true,
+            None,
+        );
+        self.insert_c("Curie", "Ci", "Ci", "CI", "37000000000", S.inverted());
+        self.insert_c("Roentgen", "R", "R", "ROE", "0.000000258", C / G);
+        self.insert_r(
+            "radiation absorbed dose",
+            "RAD",
+            "RAD",
+            "[RAD]",
+            c.clone(),
+            M * M / (S * S),
+            true,
+            None,
+        );
+        self.insert_r(
+            "radiation equivalent man",
+            "REM",
+            "REM",
+            "[REM]",
+            c,
+            M * M / (S * S),
+            true,
+            None,
+        );
     }
 
     // TODO insert new tables here
@@ -1062,7 +1199,7 @@ mod test {
     #[test_case("t", "1e3 kg")]
     #[test_case("bar", "1e5 Pa")]
     #[test_case("u", "1.6605402e-24 g")]
-    #[test_case("eV", "1 [e].V")] // TODO: use this once [e] is defined
+    #[test_case("eV", "1 [e].V")]
     #[test_case("eV", "1.60217733e-19 C.V")]
     #[test_case("AU", "149597.870691 Mm")]
     #[test_case("pc", "3.085678e16 m")]
@@ -1083,6 +1220,26 @@ mod test {
     #[test_case("gf", "1 g.[g]")]
     #[test_case("[lbf_av]", "453.59237 gf")]
     // #[test_case("[lbf_av]", "1 [lb_av].[g]")] // TODO uncomment when lb_av is defined
+    // Table 7: CGS units
+    // https://ucum.org/ucum.html#cgs
+    #[test_case("Ky", "1 cm-1")]
+    #[test_case("Gal", "1 cm/s2")]
+    #[test_case("dyn", "1 g.cm/s2")]
+    #[test_case("erg", "1 dyn.cm")]
+    #[test_case("P", "1 dyn.s/cm2")]
+    #[test_case("Bi", "10 A")]
+    #[test_case("St", "1 cm2/s")]
+    #[test_case("Mx", "1 10*-8.Wb")]
+    #[test_case("Gs", "1 10*-4.T")]
+    #[test_case("Oe", "250 /[pi].A/m")]
+    #[test_case("Gb", "1 Oe.cm")]
+    #[test_case("Sb", "1 cd/cm2")]
+    #[test_case("Lmb", "1 cd/cm2/[pi]")]
+    #[test_case("ph", "1 10*-4.lx")]
+    #[test_case("Ci", "3.7 10*10.Bq")]
+    #[test_case("R", "2.58 10*-4.C/kg")]
+    #[test_case("RAD", "100 erg/g")]
+    #[test_case("REM", "1 RAD")]
     // TODO insert new tests here
     fn correct_tables(txt1: &str, txt2: &str) {
         let system = UnitSystemFactory::<f64>::new().build();
