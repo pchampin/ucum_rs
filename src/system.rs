@@ -709,6 +709,59 @@ impl<T> UnitSystem<T> {
         Parser::new(self, txt)
     }
 
+    /// Express `quantity` in the given `unit`, returning the corresponding magnitude.
+    ///
+    /// Special units (such as `Cel`) are supported,
+    /// provided that they constitute the whole of `unit`.
+    ///
+    /// ```
+    /// use ucum::prelude::*;
+    ///
+    /// let system = UnitSystem::<f64>::default();
+    /// let q = system.parse("36 km/h")?;
+    /// assert_eq!(system.convert(&q, "m/s")?, 10.0);
+    /// let t = system.parse("300 K")?;
+    /// assert!((system.convert(&t, "Cel")? - 26.85).abs() < 1e-9);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn convert<'t>(&self, quantity: &Quantity<T>, unit: &'t str) -> UcumResult<'t, T>
+    where
+        T: Clone
+            + Div<T, Output = T>
+            + From<i32>
+            + From<T>
+            + FromStr
+            + Mul<T, Output = T>
+            + MulAssign,
+        <T as FromStr>::Err: std::error::Error + 'static,
+    {
+        let txt = unit.as_bytes();
+        let ast = self.parser(txt).parse_to_ast()?;
+        if let AST::Unit {
+            label, exponent: 1, ..
+        } = &*ast
+        {
+            let label_str = std::str::from_utf8(label).expect("unit labels are ASCII");
+            if let Some((pd, ud)) = self.get_descriptions(label_str) {
+                if ud.is_special() {
+                    if ud.quantity.dimension() != quantity.dimension() {
+                        return Err(UcumError::new("incompatible dimensions", txt, 0));
+                    }
+                    let value = ud.from_standard(quantity.magnitude());
+                    return Ok(match pd {
+                        Some(pd) => value / pd.value(),
+                        None => value,
+                    });
+                }
+            }
+        }
+        let u = ast.as_unit_quantity(self)?;
+        if u.dimension() != quantity.dimension() {
+            return Err(UcumError::new("incompatible dimensions", txt, 0));
+        }
+        Ok(quantity.magnitude() / u.magnitude())
+    }
+
     pub fn get_unit(&self, unit: &str) -> Option<&UnitDescription<T>> {
         if self.case_sensitive {
             self.units.get(unit)
@@ -825,6 +878,30 @@ impl<T> UnitDescription<T> {
 
     pub fn metric(&self) -> bool {
         self.metric
+    }
+
+    /// Whether this is a special unit on a non-ratio scale (e.g. `Cel`),
+    /// i.e. a unit whose conversion is not a simple multiplication.
+    ///
+    /// See http://unitsofmeasure.org/ucum.html#section-Special-Units-on-non-ratio-Scales
+    pub fn is_special(&self) -> bool {
+        self.converter.is_some()
+    }
+
+    /// Convert a magnitude expressed in standard units
+    /// into a magnitude expressed in this unit
+    /// (the inverse of [`make_quantity`](#method.make_quantity)).
+    pub fn from_standard(&self, standard: T) -> T
+    where
+        T: Clone + Div<T, Output = T>,
+    {
+        let factor = self.quantity.magnitude();
+        let value = if let Some(converter) = &self.converter {
+            converter.from_standard(standard)
+        } else {
+            standard
+        };
+        value / factor
     }
 
     pub(crate) fn quantity(&self) -> Quantity<T>

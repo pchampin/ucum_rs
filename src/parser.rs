@@ -120,11 +120,9 @@ impl<'s, 't, T> Parser<'s, 't, T> {
         };
 
         let ast = self.ast(true)?;
-        if let Some(value) = value {
-            ast.make_quantity(value, self.system)
-        } else {
-            ast.as_unit_quantity(self.system)
-        }
+        // a unit without a value is interpreted as the value 1 in that unit
+        // (this matters for special units, e.g. "Cel" means "1 Cel")
+        ast.make_quantity(value.unwrap_or_else(|| 1.into()), self.system)
     }
 
     /// see [module documentation](./index.html)

@@ -23,22 +23,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     if args.len() == 1 {
         println!("{:#}", q);
     } else {
-        let u = match system.parse(&args[1]) {
-            Ok(q) => q,
+        match system.convert(&q, &args[1]) {
+            Ok(v) => println!("{} {}", v, args[1]),
             Err(e) => {
-                eprintln!("PARSE ERROR {}", e);
+                eprintln!("CONVERSION ERROR {}", e);
                 exit(-3);
             }
-        };
-        if q.dimension() != u.dimension() {
-            eprintln!(
-                "Incompatible units ({} vs. {})",
-                q.dimension(),
-                u.dimension()
-            );
-            exit(-4);
         }
-        println!("{} {}", q.magnitude() / u.magnitude(), &args[1],);
     }
     Ok(())
 }

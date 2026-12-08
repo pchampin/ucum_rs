@@ -4,6 +4,13 @@ use super::dimension::base::DIMLESS;
 use super::*;
 use std::str::from_utf8_unchecked;
 
+/// Error message for special units used in algebraic terms.
+///
+/// Special units (on non-ratio scales, such as `Cel`) can only be used alone
+/// (possibly prefixed and/or annotated), since multiplying, dividing or raising them
+/// is not meaningful.
+const SPECIAL_UNIT_ERROR: &str = "special unit cannot be combined with other units or exponents";
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub enum AST<'a> {
     Factor(&'a str),
@@ -99,6 +106,9 @@ impl<'a> AST<'a> {
                 let (pd, ud) = system
                     .get_descriptions(label_str)
                     .ok_or_else(|| UcumError::new("unrecogized unit label", label, 0))?;
+                if ud.is_special() {
+                    return Err(UcumError::new(SPECIAL_UNIT_ERROR, label, 0));
+                }
                 let mut q = ud.quantity();
                 if let Some(pd) = pd {
                     q *= pd.value();

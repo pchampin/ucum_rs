@@ -172,19 +172,68 @@ mod test {
     }
 
     #[test]
-    fn special_combined() {
+    fn special_bare() {
+        // a special unit without a value means 1 of that unit
         let system = UnitSystem::<f64>::default();
-        let u1 = system.parse("1 Cel/s").unwrap();
-        let u2 = system.parse("1 K/s").unwrap();
-        assert_eq!(u1, u2);
+        let q1 = system.parse("Cel").unwrap();
+        let q2 = system.parse("1 Cel").unwrap();
+        assert_eq_q!(q1, q2);
+        let q3 = system.parse("274.15 K").unwrap();
+        assert_eq_q!(q1, q3);
+    }
+
+    #[test_case("1 (Cel)"; "parenthesized")]
+    #[test_case("1 ((Cel))"; "double parenthesized")]
+    #[test_case("1 Cel{room}"; "annotated")]
+    fn special_alone_variants(txt: &str) {
+        let system = UnitSystem::<f64>::default();
+        let q1 = system.parse(txt).unwrap();
+        let q2 = system.parse("274.15 K").unwrap();
+        assert_eq_q!(q1, q2);
+    }
+
+    #[test_case("1 Cel/s"; "divided")]
+    #[test_case("2 Cel2"; "squared")]
+    #[test_case("1 Cel-1"; "inverted")]
+    #[test_case("1 /Cel"; "per")]
+    #[test_case("1 Cel.1"; "times factor")]
+    #[test_case("1 g/(Cel)"; "denominator")]
+    #[test_case("1 Cel/Cel"; "self ratio")]
+    #[test_case("Cel.m"; "no value product")]
+    fn special_combined_rejected(txt: &str) {
+        let system = UnitSystem::<f64>::default();
+        assert!(system.parse(txt).is_err());
     }
 
     #[test]
-    fn special_exponent() {
+    fn special_parse_unit_rejected() {
+        // a Quantity can not represent the offset of a special unit
         let system = UnitSystem::<f64>::default();
-        let u1 = system.parse("2 Cel2").unwrap();
-        let u2 = system.parse("2 K2").unwrap();
-        assert_eq!(u1, u2);
+        assert!(system.parser(b"Cel").parse_unit().is_err());
+    }
+
+    #[test_case("300 K", "Cel", 26.85)]
+    #[test_case("0 Cel", "K", 273.15)]
+    #[test_case("37.5 Cel", "Cel", 37.5)]
+    #[test_case("37.5 Cel", "(Cel)", 37.5; "parenthesized target")]
+    #[test_case("1273.15 K", "kCel", 1.0)]
+    #[test_case("1 kCel", "Cel", 1000.0)]
+    #[test_case("36 km/h", "m/s", 10.0)]
+    #[test_case("1 m", "cm", 100.0)]
+    #[test_case("1 J", "kg.m2/s2", 1.0)]
+    fn convert(txt: &str, unit: &str, exp: f64) {
+        let system = UnitSystem::<f64>::default();
+        let q = system.parse(txt).unwrap();
+        assert_eq_err!(system.convert(&q, unit).unwrap(), exp);
+    }
+
+    #[test_case("1 m", "Cel"; "special")]
+    #[test_case("1 Cel", "g"; "standard")]
+    #[test_case("1 K", "Cel/s"; "combined special")]
+    fn convert_err(txt: &str, unit: &str) {
+        let system = UnitSystem::<f64>::default();
+        let q = system.parse(txt).unwrap();
+        assert!(system.convert(&q, unit).is_err());
     }
 
     #[test]
