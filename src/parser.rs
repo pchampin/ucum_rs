@@ -24,6 +24,13 @@
 //!   otherwise (false), whitespaces will not be accepted as part of the UCUM string
 //!   (causing the parser to stop or issue an error, depending on the `exhaustive` setting).
 //!
+//! # Limits
+//!
+//! To protect against stack exhaustion on untrusted input,
+//! the parser rejects unit expressions with more than
+//! 32 levels of nested parentheses, or more than 256 components
+//! (units, factors or annotations).
+//!
 //! # Parsing methods
 //!
 //! Only one of these parsing methods can be called.
@@ -55,7 +62,14 @@ pub struct Parser<'s, 't, T> {
     txt: &'t [u8],
     pos: usize,
     options: ParserOptions,
+    depth: usize,
+    components: usize,
 }
+
+/// Maximum nesting level of parentheses.
+const MAX_NESTING: usize = 32;
+/// Maximum number of components (units, factors, annotations) in a unit expression.
+const MAX_COMPONENTS: usize = 256;
 
 #[derive(Clone, Copy, Debug)]
 struct ParserOptions {
@@ -162,6 +176,8 @@ impl<'s, 't, T> Parser<'s, 't, T> {
             txt,
             pos: 0,
             options: ParserOptions::default(),
+            depth: 0,
+            components: 0,
         }
     }
 
@@ -219,9 +235,19 @@ impl<'s, 't, T> Parser<'s, 't, T> {
         if self.pos >= self.txt.len() {
             self.err("unexpected end of string while looking for component")
         } else if self.txt[self.pos] == b'(' {
+            if self.depth >= MAX_NESTING {
+                return self.err("parentheses nested too deeply");
+            }
             self.pos += 1;
-            self.ast(false)
+            self.depth += 1;
+            let ast = self.ast(false);
+            self.depth -= 1;
+            ast
         } else {
+            self.components += 1;
+            if self.components > MAX_COMPONENTS {
+                return self.err("too many components in unit expression");
+            }
             let unit = self.consume_unit()?;
             if unit.is_empty() {
                 // try factor

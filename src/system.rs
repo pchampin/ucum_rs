@@ -744,7 +744,9 @@ impl<T> UnitSystem<T> {
         if let Some(ud) = self.units.get(label) {
             return Some((None, ud));
         }
-        let mut candidate_prefixes = self.prefixes.range(&label[..1]..label);
+        // the first character may span several bytes (e.g. "μ")
+        let first_len = label.chars().next().map_or(0, char::len_utf8);
+        let mut candidate_prefixes = self.prefixes.range(&label[..first_len]..label);
         loop {
             match candidate_prefixes.next_back() {
                 None => break,

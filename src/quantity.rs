@@ -59,7 +59,7 @@ impl<T> Quantity<T> {
             self.magnitude = tmp.clone() / self.magnitude.clone();
         }
         std::mem::swap(&mut self.magnitude, &mut tmp);
-        let mut i = power.abs();
+        let mut i = power.unsigned_abs();
         while i > 0 {
             self.magnitude *= tmp.clone();
             i -= 1;

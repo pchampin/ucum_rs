@@ -4,6 +4,9 @@ use super::dimension::base::DIMLESS;
 use super::*;
 use std::str::from_utf8_unchecked;
 
+/// Error message for dimensions whose exponents do not fit in an `i8`.
+const DIMENSION_OVERFLOW: &str = "dimension exponent out of range";
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub enum AST<'a> {
     Factor(&'a str),
@@ -104,15 +107,28 @@ impl<'a> AST<'a> {
                     q *= pd.value();
                 }
                 if *exponent != 1 {
+                    if q.dimension().checked_raise(*exponent).is_none() {
+                        return Err(UcumError::new(DIMENSION_OVERFLOW, label, 0));
+                    }
                     q.raise(*exponent)
                 }
                 Ok(q)
             }
             AST::Product(lhs, rhs) => {
-                Ok(lhs.as_unit_quantity(system)? * rhs.as_unit_quantity(system)?)
+                let lhs = lhs.as_unit_quantity(system)?;
+                let rhs = rhs.as_unit_quantity(system)?;
+                if lhs.dimension().checked_mul(rhs.dimension()).is_none() {
+                    return Err(DIMENSION_OVERFLOW.into());
+                }
+                Ok(lhs * rhs)
             }
             AST::Division(lhs, rhs) => {
-                Ok(lhs.as_unit_quantity(system)? / rhs.as_unit_quantity(system)?)
+                let lhs = lhs.as_unit_quantity(system)?;
+                let rhs = rhs.as_unit_quantity(system)?;
+                if lhs.dimension().checked_div(rhs.dimension()).is_none() {
+                    return Err(DIMENSION_OVERFLOW.into());
+                }
+                Ok(lhs / rhs)
             }
         }
     }

@@ -231,4 +231,62 @@ mod test {
         let q2 = cs_system.parse(txt2).unwrap();
         assert_eq!(q1, q2);
     }
+
+    // robustness against untrusted input: these must return an error, not panic
+
+    #[test]
+    fn exponent_min() {
+        let system = UnitSystem::<f64>::default();
+        let q = system.parse("m-128").unwrap();
+        assert_eq!(q.dimension()[BaseDimension::Length], -128);
+        assert_eq!(&format!("{}", q.dimension()), "m⁻128");
+    }
+
+    #[test_case("m64.m64"; "product")]
+    #[test_case("m100.m100"; "large product")]
+    #[test_case("m127.m127"; "max product")]
+    #[test_case("m-128/m"; "division")]
+    #[test_case("m127/m-1"; "division by negative")]
+    #[test_case("N127"; "derived unit raised")]
+    #[test_case("Hz-128"; "negative unit raised")]
+    fn dimension_overflow(txt: &str) {
+        let system = UnitSystem::<f64>::default();
+        assert!(system.parse(txt).is_err());
+    }
+
+    #[test]
+    fn deep_nesting() {
+        let system = UnitSystem::<f64>::default();
+        let txt = format!("{}m{}", "(".repeat(100_000), ")".repeat(100_000));
+        assert!(system.parse(&txt).is_err());
+    }
+
+    #[test_case("[pi]", "."; "product")]
+    #[test_case("1", "/"; "division")]
+    fn long_chain(component: &str, op: &str) {
+        let system = UnitSystem::<f64>::default();
+        let txt = vec![component; 100_000].join(op);
+        assert!(system.parse(&txt).is_err());
+    }
+
+    #[test]
+    fn limits_are_not_too_tight() {
+        let system = UnitSystem::<f64>::default();
+        let nested = format!("{}m{}", "(".repeat(32), ")".repeat(32));
+        assert!(system.parse(&nested).is_ok());
+        let chain = vec!["[pi]"; 256].join("/");
+        assert!(system.parse(&chain).is_ok());
+        let nested = format!("{}m{}", "(".repeat(33), ")".repeat(33));
+        assert!(system.parse(&nested).is_err());
+        let chain = vec!["[pi]"; 257].join("/");
+        assert!(system.parse(&chain).is_err());
+    }
+
+    #[test_case("μm"; "multibyte prefix")]
+    #[test_case("é"; "single multibyte char")]
+    #[test_case("mé"; "multibyte suffix")]
+    fn get_descriptions_non_ascii(label: &str) {
+        let system = UnitSystem::<f64>::default();
+        assert!(system.get_descriptions(label).is_none());
+    }
 }

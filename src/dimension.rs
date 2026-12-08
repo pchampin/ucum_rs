@@ -117,15 +117,64 @@ impl Dimension {
     }
 
     /// Raise this dimension to the given power.
+    ///
+    /// # Panic
+    /// Panics if this dimension is arbitrary, or if any resulting exponent
+    /// does not fit in an `i8` (see [`checked_raise`](#method.checked_raise)).
     #[inline]
     pub fn raise(&mut self, power: i8) {
         match self {
-            Standard(a) => {
-                for ai in a.iter_mut() {
-                    *ai *= power;
-                }
+            Standard(_) => {
+                *self = self
+                    .checked_raise(power)
+                    .expect("dimension exponent overflow");
             }
             Arbitrary(_) => unimplemented!(),
+        }
+    }
+
+    /// Return a copy of this dimension raised to the given power,
+    /// or `None` if this dimension is arbitrary
+    /// or if any resulting exponent does not fit in an `i8`.
+    pub fn checked_raise(self, power: i8) -> Option<Dimension> {
+        match self {
+            Standard(mut a) => {
+                for ai in a.iter_mut() {
+                    *ai = ai.checked_mul(power)?;
+                }
+                Some(Standard(a))
+            }
+            Arbitrary(_) => None,
+        }
+    }
+
+    /// Multiply this dimension by `other`,
+    /// or return `None` if either dimension is arbitrary
+    /// or if any resulting exponent does not fit in an `i8`.
+    pub fn checked_mul(self, other: Dimension) -> Option<Dimension> {
+        match (self, other) {
+            (Standard(mut a1), Standard(a2)) => {
+                for i in 0..DIMENSION_SIZE {
+                    a1[i] = a1[i].checked_add(a2[i])?;
+                }
+                Some(Standard(a1))
+            }
+            _ => None,
+        }
+    }
+
+    /// Divide this dimension by `other`,
+    /// or return `None` if either dimension is arbitrary
+    /// or if any resulting exponent does not fit in an `i8`.
+    pub fn checked_div(self, other: Dimension) -> Option<Dimension> {
+        match (self, other) {
+            (Standard(mut a1), Standard(a2)) => {
+                for i in 0..DIMENSION_SIZE {
+                    a1[i] = a1[i].checked_sub(a2[i])?;
+                }
+                Some(Standard(a1))
+            }
+            _ => None,
         }
     }
 
@@ -167,18 +216,16 @@ impl Index<BaseDimension> for Dimension {
 
 /// # Panic
 /// Both self and rhs must have a standard dimension, otherwise this operation will panic.
+/// It will also panic if any resulting exponent does not fit in an `i8`
+/// (see [`Dimension::checked_mul`](enum.Dimension.html#method.checked_mul)).
 impl Mul<Dimension> for Dimension {
     type Output = Dimension;
 
-    #[allow(clippy::suspicious_arithmetic_impl)]
     fn mul(self, other: Dimension) -> Self::Output {
         match (self, other) {
-            (Standard(mut a1), Standard(a2)) => {
-                for i in 0..DIMENSION_SIZE {
-                    a1[i] += a2[i];
-                }
-                Standard(a1)
-            }
+            (Standard(_), Standard(_)) => self
+                .checked_mul(other)
+                .expect("dimension exponent overflow"),
             (Arbitrary(_), _) => panic!("Can not multiply: LHS is arbitrary"),
             (_, Arbitrary(_)) => panic!("Can not multiply: RHS is arbitrary"),
         }
@@ -187,18 +234,16 @@ impl Mul<Dimension> for Dimension {
 
 /// # Panic
 /// Both self and rhs must have a standard dimension, otherwise this operation will panic.
+/// It will also panic if any resulting exponent does not fit in an `i8`
+/// (see [`Dimension::checked_div`](enum.Dimension.html#method.checked_div)).
 impl Div<Dimension> for Dimension {
     type Output = Dimension;
 
-    #[allow(clippy::suspicious_arithmetic_impl)]
     fn div(self, other: Dimension) -> Self::Output {
         match (self, other) {
-            (Standard(mut a1), Standard(a2)) => {
-                for i in 0..DIMENSION_SIZE {
-                    a1[i] -= a2[i];
-                }
-                Standard(a1)
-            }
+            (Standard(_), Standard(_)) => self
+                .checked_div(other)
+                .expect("dimension exponent overflow"),
             (Arbitrary(_), _) => panic!("Can not multiply: LHS is arbitrary"),
             (_, Arbitrary(_)) => panic!("Can not multiply: RHS is arbitrary"),
         }
@@ -242,12 +287,10 @@ impl fmt::Display for Dimension {
                     if f.alternate() {
                         write!(f, "{}", a[i])?;
                     } else {
-                        let abs = if a[i] < 0 {
+                        if a[i] < 0 {
                             write!(f, "⁻")?;
-                            -a[i]
-                        } else {
-                            a[i]
-                        };
+                        }
+                        let abs = a[i].unsigned_abs();
                         match abs {
                             1 => write!(f, "¹")?,
                             2 => write!(f, "²")?,
